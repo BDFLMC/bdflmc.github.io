@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Digital Loan Agreement | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card" id="ag-root"><p class="sub">Loading Agreement...</p></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER'])) {
+    syncPortal(() => {
+      const u = BDFL.user, loans = BDFL.data.loans || [];
+      const reqId = new URLSearchParams(location.search).get('loan');
+      const l = loans.find(x => x.loan_id === reqId) || loans[0];
+      if (!l) return;
+      document.getElementById('ag-root').innerHTML = `
+        <div class="no-print grid-2" style="margin-bottom:10px;">
+          <a class="btn btn-outline btn-sm" href="documents.html?loan=${encodeURIComponent(l.loan_id)}">&larr; Back</a>
+          <button class="btn btn-primary btn-sm" onclick="window.print()">Download Agreement PDF</button>
+        </div>
+        <div class="doc-paper">
+          <div class="doc-hdr"><strong>BHARAT DIGITAL FINANCE LIMITED</strong><br/><span style="font-size:11px;">SANCTION LETTER &amp; DIGITAL LOAN AGREEMENT</span></div>
+          <div class="row"><span class="row-k">Agreement / Loan ID</span><span class="row-v">${l.loan_id}</span></div>
+          <div class="row"><span class="row-k">Status</span><span class="row-v">${l.status}</span></div>
+          <div class="row"><span class="row-k">Borrower Name</span><span class="row-v">${u.full_name} (BDFL-${u.uid})</span></div>
+          <div class="row"><span class="row-k">PAN / Bank A/C</span><span class="row-v">${u.pan} / ${u.bank_acc} (${u.ifsc})</span></div>
+          <div class="row"><span class="row-k">Sanctioned Amount</span><span class="row-v">${fmtINR(l.principal)}</span></div>
+          <div class="row"><span class="row-k">Total Repayment</span><span class="row-v">${fmtINR(l.total_payable)} (Due: ${l.next_due_date})</span></div>
+          <p style="font-size:11.5px;color:var(--muted);margin-top:10px;">1. Borrower agrees to repay all installments via official BDFL UPI/QR channels on due dates.<br/>2. Non-payment attracts ₹500 late fine, InstaCard block &amp; CIBIL reporting.</p>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #94A3B8;font-size:11.5px;display:flex;justify-content:space-between;">
+            <div><strong>Authorized Signatory</strong><br/>Bharat Digital Finance Limited</div>
+            <div style="text-align:right;"><strong>Digitally Signed</strong><br/>${u.full_name} (${u.mobile})</div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  </script>
+</body>
+</html>

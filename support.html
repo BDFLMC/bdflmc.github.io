@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Support & Helpdesk | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card">
+    <div class="card-head"><span>Customer Support &amp; UTR Helpdesk</span></div>
+    <form onsubmit="submitTkt(event)">
+      <div class="field"><label class="lbl">Issue Category</label>
+        <select class="sel" id="tk-top">
+          <option>UPI / QR Payment UTR Verification</option>
+          <option>Overdue / ₹500 Fine Clarification</option>
+          <option>Full Loan Foreclosure &amp; NOC</option>
+        </select>
+      </div>
+      <div class="field"><label class="lbl">Message / UTR / Loan ID *</label><textarea class="txt" id="tk-msg" rows="3" required></textarea></div>
+      <button class="btn btn-primary" type="submit">Submit Support Ticket</button>
+    </form>
+  </div>
+  <div class="card" id="tkt-list"></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER'])) {
+    syncPortal(() => {
+      const tkts = BDFL.data.tickets || [];
+      document.getElementById('tkt-list').innerHTML = `<div class="card-head"><span>My Tickets (${tkts.length})</span></div>` +
+        (tkts.length === 0 ? `<p class="sub">No tickets yet.</p>` : tkts.map(t => `<div class="row"><div><strong>${t.tkt_id}</strong> — ${t.topic}<br/><span style="font-size:11px;color:var(--muted);">${t.message}</span></div><span class="badge b-green">${t.status}</span></div>`).join(''));
+    });
+  }
+  async function submitTkt(e) {
+    e.preventDefault();
+    const res = await apiCall({ action: 'createTicket', uid: BDFL.user.uid, topic: document.getElementById('tk-top').value, message: document.getElementById('tk-msg').value });
+    if (res && res.ok) { toast('Ticket raised!'); location.reload(); }
+  }
+
+  </script>
+</body>
+</html>

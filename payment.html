@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Repayment & Foreclosure | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card">
+    <div class="card-head"><span>Repayment &amp; Foreclosure</span><span class="badge b-green">UPI / QR</span></div>
+    <div id="loan-calc-controls" style="display:none;">
+      <div class="field"><label class="lbl">Select Loan Account</label><select class="sel" id="pay-loan-sel" onchange="onLoanPick()"></select></div>
+      <div class="grid-3" style="margin-bottom:10px;">
+        <button type="button" class="tile" onclick="setMode('emi')">EMI / Overdue</button>
+        <button type="button" class="tile" onclick="setMode('foreclose')">Full Foreclose</button>
+        <button type="button" class="tile" onclick="setMode('custom')">Custom Amt</button>
+      </div>
+      <div id="fine-btns" class="grid-2" style="display:none;margin-bottom:10px;">
+        <button type="button" class="btn btn-danger btn-sm" onclick="setFine(true)">Include ₹500 Fine</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="setFine(false)">Pay Without Fine</button>
+      </div>
+    </div>
+    <div class="field"><label class="lbl">Total Payable Amount (₹) *</label><input class="inp" type="number" id="pay-amt" value="500" min="1" step="0.01" oninput="syncUpiHref()" /></div>
+    <div class="field"><label class="lbl">Loan Reference ID</label><input class="inp" type="text" id="pay-ref" /></div>
+    <div class="grid-2" style="margin-top:10px;">
+      <a id="pay-upi-btn" href="#" class="btn btn-accent">1. Pay via UPI App</a>
+      <a id="pay-qr-btn" href="qr.html" class="btn btn-primary">2. Branded QR</a>
+    </div>
+    <a href="pay-link.html" class="btn btn-outline" style="margin-top:8px;">3. Shareable Payment Link</a>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span>Confirm 12-Digit UPI UTR</span><span class="badge b-amber">VERIFY</span></div>
+    <form onsubmit="submitUTR(event)">
+      <div class="field">
+        <label class="lbl">Payment Mode *</label>
+        <select class="sel" id="utr-mode">
+          <option value="UPI (mobileand@nyes)">UPI (mobileand@nyes)</option>
+          <option value="Branded QR (Q064772617@ybl)">Branded QR (Q064772617@ybl)</option>
+          <option value="Overdue / POS (mobileandmoreshop@ybl)">Overdue / POS (mobileandmoreshop@ybl)</option>
+        </select>
+      </div>
+      <div class="field"><label class="lbl">12-Digit Bank UTR / Ref Number *</label><input class="inp" type="text" id="utr-num" pattern="[0-9]{12}" maxlength="12" placeholder="Enter 12-digit UTR" required /></div>
+      <button class="btn btn-primary" type="submit" id="utr-btn">Submit UTR for Verification</button>
+    </form>
+  </div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  let PAY_MODE = 'emi', INC_FINE = true;
+  if (enforceAccess(['CUSTOMER'])) {
+    syncPortal(() => {
+      const loans = BDFL.data.loans || [];
+      const reqLoan = new URLSearchParams(location.search).get('loan');
+      document.getElementById('pay-ref').value = 'BDFL-' + BDFL.user.uid;
+      if (loans.length > 0) {
+        document.getElementById('loan-calc-controls').style.display = 'block';
+        const sel = document.getElementById('pay-loan-sel');
+        sel.innerHTML = loans.map(l => `<option value="${l.loan_id}">${l.loan_id} (${l.status} - EMI ₹${l.emi_amt})</option>`).join('');
+        if (reqLoan) sel.value = reqLoan;
+        onLoanPick();
+      } else {
+        syncUpiHref();
+      }
+    });
+  }
+  function onLoanPick() {
+    const l = (BDFL.data.loans || []).find(x => x.loan_id === document.getElementById('pay-loan-sel').value);
+    if (!l) return;
+    document.getElementById('pay-ref').value = l.loan_id;
+    const hasOv = parseFloat(l.overdue_amt) > 0 || l.status === 'OVERDUE';
+    document.getElementById('fine-btns').style.display = hasOv ? 'grid' : 'none';
+    recalcPay();
+  }
+  function setMode(m) { PAY_MODE = m; recalcPay(); }
+  function setFine(f) { INC_FINE = f; recalcPay(); }
+  function recalcPay() {
+    const l = (BDFL.data.loans || []).find(x => x.loan_id === document.getElementById('pay-loan-sel')?.value);
+    if (!l || PAY_MODE === 'custom') return;
+    const hasOv = parseFloat(l.overdue_amt) > 0 || l.status === 'OVERDUE';
+    const fine = (hasOv && INC_FINE) ? (parseFloat(l.fine_amt) || 500) : 0;
+    const base = PAY_MODE === 'foreclose' ? (parseFloat(l.total_payable) || 0) : (hasOv ? parseFloat(l.overdue_amt) : parseFloat(l.emi_amt));
+    document.getElementById('pay-amt').value = base + fine;
+    syncUpiHref();
+  }
+  function syncUpiHref() {
+    const amt = document.getElementById('pay-amt').value || 500;
+    document.getElementById('pay-upi-btn').href = `upi://pay?pa=${BDFL.cfg.vpaMain}&pn=Bharat%20Digital%20Finance%20Limited&cu=INR&am=${encodeURIComponent(amt)}`;
+    document.getElementById('pay-qr-btn').href = `qr.html?am=${encodeURIComponent(amt)}`;
+  }
+  async function submitUTR(e) {
+    e.preventDefault();
+    const btn = document.getElementById('utr-btn');
+    btn.textContent = 'Submitting...';
+    const res = await apiCall({
+      action: 'submitPayment',
+      payment: {
+        uid: BDFL.user.uid,
+        loan_id: document.getElementById('pay-ref').value.trim(),
+        amount: document.getElementById('pay-amt').value,
+        pay_type: PAY_MODE.toUpperCase(),
+        pay_mode: document.getElementById('utr-mode').value,
+        vpa: BDFL.cfg.vpaMain,
+        utr: document.getElementById('utr-num').value.trim(),
+        pay_date: new Date().toISOString().slice(0, 10),
+        status: 'PENDING_VERIFY'
+      }
+    });
+    if (res && res.ok) { toast('UTR Submitted!'); location.href = 'home.html'; }
+  }
+
+  </script>
+</body>
+</html>

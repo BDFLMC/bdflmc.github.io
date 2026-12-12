@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Request Loan from Card | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card" id="lr-card">
+    <div class="card-head"><span>Request Loan from Card Limit</span><span class="badge b-green" id="lr-badge">ELIGIBLE</span></div>
+    <p class="sub">0.5% per day interest | Flat 5% Processing Fee (PF) only | ₹0 Insurance.</p>
+    <form onsubmit="submitCardLoan(event)">
+      <div class="field">
+        <label class="lbl">Loan Amount (₹) *</label>
+        <input class="inp" type="number" id="lr-amt" min="1000" max="10000" value="1000" oninput="recalcCardLoan()" required />
+      </div>
+      <div class="field">
+        <label class="lbl">Repayment Tenure (7 to 120 Days) *</label>
+        <input class="inp" type="number" id="lr-days" min="7" max="120" value="120" oninput="recalcCardLoan()" required />
+      </div>
+      <div class="alert a-info" id="lr-calc-box"></div>
+      <div class="field"><label class="lbl">Borrower Full Name (As per PAN) *</label><input class="inp" id="lr-name" required /></div>
+      <div class="field"><label class="lbl">Father's / Mother's Name *</label><input class="inp" id="lr-father" required /></div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">PAN Number *</label><input class="inp" id="lr-pan" style="text-transform:uppercase;" required /></div>
+        <div class="field"><label class="lbl">KYC ID Number *</label><input class="inp" id="lr-idno" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">Bank Account No. *</label><input class="inp" id="lr-bacc" required /></div>
+        <div class="field"><label class="lbl">IFSC Code *</label><input class="inp" id="lr-ifsc" style="text-transform:uppercase;" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">Reference 1 (Name &amp; Mob) *</label><input class="inp" id="lr-ref1" required /></div>
+        <div class="field"><label class="lbl">Reference 2 (Name &amp; Mob) *</label><input class="inp" id="lr-ref2" required /></div>
+      </div>
+      <div class="field"><label class="lbl">Attach KYC Docs (Selfie, PAN, ID, Bank Statement) *</label><input class="inp" type="file" multiple required /></div>
+      <label style="display:flex;gap:8px;font-size:12px;margin-bottom:12px;">
+        <input type="checkbox" required /> I accept the BDFL Digital Loan Agreement (0.5%/day interest, 5% PF, ₹500 late fine).
+      </label>
+      <button class="btn btn-accent" type="submit" id="lr-sub-btn">Submit KYC &amp; Generate Agreement</button>
+    </form>
+  </div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  let MAX_CARD_LOAN = 10000;
+  if (enforceAccess(['CUSTOMER'])) {
+    syncPortal(() => {
+      const u = BDFL.user;
+      const ov = evaluateOverdueBanner();
+      const lim = calcIncomeCardLimit(u.monthly_income, u.card_limit);
+      const avail = ov.hasOverdue ? 0 : Math.max(0, lim - ov.usedLimit);
+      MAX_CARD_LOAN = Math.min(10000, avail);
+      if (MAX_CARD_LOAN < 1000) {
+        document.getElementById('lr-card').innerHTML = `<div class="alert a-warn">Card blocked or available limit below ₹1,000.</div><a class="btn btn-danger" href="payment.html">Pay Overdue</a>`;
+        return;
+      }
+      document.getElementById('lr-badge').textContent = '₹1,000 – ₹' + MAX_CARD_LOAN;
+      document.getElementById('lr-amt').max = MAX_CARD_LOAN;
+      document.getElementById('lr-name').value = u.full_name || '';
+      document.getElementById('lr-pan').value = u.pan || '';
+      document.getElementById('lr-idno').value = u.id_no || '';
+      document.getElementById('lr-bacc').value = u.bank_acc || '';
+      document.getElementById('lr-ifsc').value = u.ifsc || '';
+      recalcCardLoan();
+    });
+  }
+  function recalcCardLoan() {
+    const P = parseFloat(document.getElementById('lr-amt').value) || 1000;
+    const D = parseInt(document.getElementById('lr-days').value, 10) || 120;
+    const pf = Math.round(P * 0.05), net = P - pf, intr = Math.round(P * 0.005 * D), tot = P + intr;
+    document.getElementById('lr-calc-box').innerHTML =
+      `Sanctioned: <b>${fmtINR(P)}</b> | Less 5% PF: <b>- ${fmtINR(pf)}</b> | Net Bank Disbursement: <b>${fmtINR(net)}</b><br/>` +
+      `Interest (0.5%/day × ${D}d): <b>${fmtINR(intr)}</b> | Total Repayment at Maturity: <b>${fmtINR(tot)}</b>`;
+  }
+  async function submitCardLoan(e) {
+    e.preventDefault();
+    const P = parseFloat(document.getElementById('lr-amt').value) || 0;
+    const D = parseInt(document.getElementById('lr-days').value, 10) || 120;
+    if (P < 1000 || P > MAX_CARD_LOAN) { toast('Invalid loan amount'); return; }
+    const pf = Math.round(P * 0.05), intr = Math.round(P * 0.005 * D), tot = P + intr;
+    const due = new Date(); due.setDate(due.getDate() + D);
+    const btn = document.getElementById('lr-sub-btn');
+    btn.textContent = 'Generating Agreement...';
+    const res = await apiCall({
+      action: 'createLoan',
+      loan: {
+        uid: BDFL.user.uid, product_type: 'Card Limit Payday Loan',
+        principal: P, interest_amt: intr, pf_fee: pf, cross_sale: 0, dbd_amt: 0,
+        total_payable: tot, emi_amt: tot, tenure_val: D, tenure_unit: 'Days',
+        overdue_amt: 0, fine_amt: 500, paid_inst: 0, tot_inst: 1,
+        start_date: new Date().toISOString().slice(0, 10),
+        next_due_date: due.toISOString().slice(0, 10),
+        status: 'PENDING', originated_by: 'SELF_CARD',
+        kyc_json: JSON.stringify({
+          name: document.getElementById('lr-name').value,
+          father: document.getElementById('lr-father').value,
+          pan: document.getElementById('lr-pan').value,
+          bank: document.getElementById('lr-bacc').value,
+          ifsc: document.getElementById('lr-ifsc').value,
+          ref1: document.getElementById('lr-ref1').value,
+          ref2: document.getElementById('lr-ref2').value
+        })
+      }
+    });
+    if (res && res.ok) {
+      await syncPortal(() => location.href = 'agreement.html?loan=' + encodeURIComponent(res.loan_id));
+    }
+  }
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>CreditForce Admin LOS | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div id="adm-los-root"><div class="card"><p class="sub">Loading Admin LOS...</p></div></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['ADMIN'])) {
+    syncPortal(() => {
+      const users = BDFL.data.users || [];
+      const borrowers = users.filter(u => u.staff_role === 'CUSTOMER');
+      const staff = users.filter(u => u.staff_role === 'DEALER' || u.staff_role === 'FIELD_OFFICER');
+      document.getElementById('adm-los-root').innerHTML = `
+        <div class="hero">
+          <span class="badge" style="background:#FACC15;color:#0F172A;">ADMIN MASTER LOS</span>
+          <h2 style="font-size:19px;margin:4px 0;">CreditForce Origination &amp; Network</h2>
+          <p style="font-size:12px;">Sanction loans, approve Dealers/FOs, set salaries &amp; InstaCard limits.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>1. Sanction New Loan</span><span class="badge b-blue">LOS ENGINE</span></div>
+          <form onsubmit="adminSanction(event)">
+            <div class="field"><label class="lbl">Select Borrower *</label>
+              <select class="sel" id="cf-uid" required>
+                <option value="">-- Choose Borrower --</option>
+                ${borrowers.map(b => `<option value="${b.uid}">BDFL-${b.uid} — ${b.full_name} (Limit ₹${b.card_limit})</option>`).join('')}
+              </select>
+            </div>
+            <div class="field"><label class="lbl">Product Category *</label>
+              <select class="sel" id="cf-prod">
+                <option value="Daily Installment Loan (120 Days)">Daily Installment Loan (15–120 Days)</option>
+                <option value="Consumer Durable Loan">Consumer Durable Loan (6–12 Months | 1% Mo | 5% DBD)</option>
+                <option value="Payday Short-Term Loan">Payday Short-Term Loan</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label class="lbl">Principal Amount (₹) *</label><input class="inp" type="number" id="cf-amt" value="10000" required /></div>
+              <div class="field"><label class="lbl">Tenure (Days or Months) *</label><input class="inp" type="number" id="cf-ten" value="120" required /></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label class="lbl">Total Payable (₹) *</label><input class="inp" type="number" id="cf-tot" value="12000" required /></div>
+              <div class="field"><label class="lbl">EMI Amount (₹) *</label><input class="inp" type="number" id="cf-emi" value="100" required /></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label class="lbl">Next Due Date *</label><input class="inp" type="date" id="cf-due" required /></div>
+              <div class="field"><label class="lbl">Disbursement UTR *</label><input class="inp" id="cf-utr" placeholder="12-digit UTR" required /></div>
+            </div>
+            <button class="btn btn-primary" type="submit">Sanction &amp; Disburse Loan</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>2. Partner Dealers &amp; Field Officers (${staff.length})</span></div>
+          ${staff.length === 0 ? `<p class="sub">No dealers or field officers enrolled yet.</p>` : staff.map(s => `
+            <div class="ledger-item">
+              <strong>${s.full_name}</strong> [${s.staff_role}] &bull; <span class="badge ${s.acc_status === 'ACTIVE' ? 'b-green' : 'b-amber'}">${s.acc_status}</span><br/>
+              <span style="font-size:11.5px;color:var(--muted);">Shop: ${s.shop_name} | Code: ${s.dealer_code} | Salary: ₹${s.base_salary}</span>
+              <div class="grid-3" style="margin-top:8px;">
+                <button class="btn btn-accent btn-sm" onclick="approveStaff('${s.uid}', '${s.staff_role}')">Approve &amp; Code</button>
+                <button class="btn btn-outline btn-sm" onclick="setStaffSalary('${s.uid}')">Set Salary</button>
+                <button class="btn btn-danger btn-sm" onclick="delRecord('Users', 'uid', '${s.uid}')">Delete</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    });
+  }
+  async function adminSanction(e) {
+    e.preventDefault();
+    const prod = document.getElementById('cf-prod').value, isCons = prod === 'Consumer Durable Loan';
+    const res = await apiCall({
+      action: 'createLoan',
+      loan: {
+        uid: document.getElementById('cf-uid').value, product_type: prod,
+        principal: document.getElementById('cf-amt').value,
+        interest_amt: parseFloat(document.getElementById('cf-tot').value) - parseFloat(document.getElementById('cf-amt').value),
+        pf_fee: isCons ? 550 : 0, cross_sale: isCons ? 1450 : 0,
+        dbd_amt: isCons ? Math.round(parseFloat(document.getElementById('cf-amt').value) * 0.05) : 0,
+        total_payable: document.getElementById('cf-tot').value, emi_amt: document.getElementById('cf-emi').value,
+        tenure_val: document.getElementById('cf-ten').value, tenure_unit: isCons ? 'Months' : 'Days',
+        overdue_amt: 0, fine_amt: 500, paid_inst: 0, tot_inst: document.getElementById('cf-ten').value,
+        start_date: new Date().toISOString().slice(0, 10), next_due_date: document.getElementById('cf-due').value,
+        status: 'DISBURSED', originated_by: 'ADMIN', disb_utr: document.getElementById('cf-utr').value
+      }
+    });
+    if (res && res.ok) { toast('Loan Disbursed!'); location.reload(); }
+  }
+  async function approveStaff(uid, role) {
+    const code = (role === 'DEALER' ? 'BDFL-DLR-' : 'BDFL-FO-') + uid.slice(-3);
+    const res = await apiCall({ action: 'updateUser', uid, updates: { acc_status: 'ACTIVE', kyc_status: 'VERIFIED', dealer_code: code } });
+    if (res && res.ok) { toast('Activated: ' + code); location.reload(); }
+  }
+  async function setStaffSalary(uid) {
+    const sal = prompt('Enter Monthly Fixed Base Salary (₹):', '12000');
+    if (sal !== null) {
+      const res = await apiCall({ action: 'updateUser', uid, updates: { base_salary: parseFloat(sal) || 0 } });
+      if (res && res.ok) { toast('Salary Updated!'); location.reload(); }
+    }
+  }
+  async function delRecord(sheet, keyCol, keyVal) {
+    if (!confirm('Delete permanently?')) return;
+    const res = await apiCall({ action: 'deleteRecord', sheet, keyCol, keyVal });
+    if (res && res.ok) { toast('Deleted!'); location.reload(); }
+  }
+
+  </script>
+</body>
+</html>

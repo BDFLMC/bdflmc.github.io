@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Statement of Account (SOA) | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card" id="soa-root"><p class="sub">Loading SOA...</p></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER'])) {
+    syncPortal(() => {
+      const u = BDFL.user, loans = BDFL.data.loans || [];
+      const reqId = new URLSearchParams(location.search).get('loan');
+      const l = loans.find(x => x.loan_id === reqId) || loans[0];
+      if (!l) return;
+      const pays = (BDFL.data.payments || []).filter(p => p.loan_id === l.loan_id);
+      const paidSum = pays.filter(p => p.status === 'PAID').reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+      const bal = Math.max(0, (parseFloat(l.total_payable) || 0) - paidSum);
+      document.getElementById('soa-root').innerHTML = `
+        <div class="no-print grid-2" style="margin-bottom:10px;">
+          <a class="btn btn-outline btn-sm" href="documents.html?loan=${encodeURIComponent(l.loan_id)}">&larr; Back</a>
+          <button class="btn btn-primary btn-sm" onclick="window.print()">Download SOA PDF</button>
+        </div>
+        <div class="doc-paper">
+          <div class="doc-hdr"><strong>BHARAT DIGITAL FINANCE LIMITED</strong><br/><span style="font-size:11px;">STATEMENT OF ACCOUNT (SOA)</span></div>
+          <div class="row"><span class="row-k">Borrower</span><span class="row-v">${u.full_name} (BDFL-${u.uid})</span></div>
+          <div class="row"><span class="row-k">Loan Account</span><span class="row-v">${l.loan_id} (${l.status})</span></div>
+          <div class="row"><span class="row-k">Sanctioned / Total Payable</span><span class="row-v">${fmtINR(l.principal)} / ${fmtINR(l.total_payable)}</span></div>
+          <div class="row"><span class="row-k">Overdue / Fine</span><span class="row-v" style="color:var(--red);">${fmtINR(l.overdue_amt)} / ${fmtINR(l.fine_amt)}</span></div>
+          <table class="tbl">
+            <thead><tr><th>Receipt</th><th>Date</th><th>Amount</th><th>UTR / Status</th></tr></thead>
+            <tbody>${pays.length === 0 ? `<tr><td colspan="4">No payments posted yet.</td></tr>` : pays.map(p => `<tr><td>${p.tx_id}</td><td>${p.pay_date}</td><td>${fmtINR(p.amount)}</td><td>${p.utr} (${p.status})</td></tr>`).join('')}</tbody>
+          </table>
+          <div class="alert a-info" style="margin-bottom:0;">Total Verified Paid: <strong>${fmtINR(paidSum)}</strong> | Remaining Balance: <strong>${fmtINR(bal)}</strong></div>
+        </div>
+      `;
+    });
+  }
+
+  </script>
+</body>
+</html>

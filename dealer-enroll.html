@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Partner Dealer Enrollment | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card">
+    <div class="card-head"><span>Partner Dealer Enrollment</span><span class="badge b-blue">DEALER</span></div>
+    <form onsubmit="handleStaffReg(event, 'DEALER')">
+      <div class="field"><label class="lbl">Shop / Enterprise Name *</label><input class="inp" id="r-shop" required /></div>
+      <div class="field"><label class="lbl">Proprietor Full Name *</label><input class="inp" id="r-name" required /></div>
+      <div class="field"><label class="lbl">Mobile Number (Login ID) *</label><input class="inp" id="r-mob" type="tel" maxlength="10" pattern="[0-9]{10}" required /></div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">Password (Min 8) *</label><input class="inp" id="r-pass" type="password" minlength="8" required /></div>
+        <div class="field"><label class="lbl">Confirm Password *</label><input class="inp" id="r-pass2" type="password" minlength="8" required /></div>
+      </div>
+      <div class="field"><label class="lbl">Shop Full Address &amp; PIN *</label><input class="inp" id="r-addr" required /></div>
+      <div class="field"><label class="lbl">Shop GSTIN or PAN *</label><input class="inp" id="r-pan" style="text-transform:uppercase;" required /></div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">Settlement Bank A/C *</label><input class="inp" id="r-bacc" required /></div>
+        <div class="field"><label class="lbl">IFSC Code *</label><input class="inp" id="r-ifsc" style="text-transform:uppercase;" required /></div>
+      </div>
+      <button class="btn btn-primary" type="submit" id="r-btn">Submit Dealer Enrollment</button>
+    </form>
+  </div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  async function handleStaffReg(e, role) {
+    e.preventDefault();
+    const p1 = document.getElementById('r-pass').value, p2 = document.getElementById('r-pass2').value;
+    if (p1 !== p2) { toast('Passwords do not match!'); return; }
+    const btn = document.getElementById('r-btn');
+    btn.textContent = 'Submitting...';
+    const res = await apiCall({
+      action: 'register', staff_role: role,
+      shop_name: document.getElementById('r-shop')?.value || '',
+      full_name: document.getElementById('r-name').value.trim(),
+      mobile: document.getElementById('r-mob').value.trim(),
+      password: p1,
+      address: document.getElementById('r-addr').value.trim(),
+      pan: document.getElementById('r-pan').value.trim(),
+      bank_acc: document.getElementById('r-bacc').value.trim(),
+      ifsc: document.getElementById('r-ifsc').value.trim()
+    });
+    btn.textContent = 'Submit Dealer Enrollment';
+    if (res && res.ok) { toast('Enrollment Submitted! Please login.'); location.href = 'login.html'; }
+    else { toast(res.error || 'Failed'); }
+  }
+
+  </script>
+</body>
+</html>

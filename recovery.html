@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Field Recovery Directory | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div id="rec-root"><div class="card"><p class="sub">Loading recovery directory...</p></div></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['FIELD_OFFICER', 'COLLECTION_AGENT', 'ADMIN'])) {
+    syncPortal(() => {
+      const overdueLoans = (BDFL.data.loans || []).filter(l => l.status === 'OVERDUE' || l.status === 'BOUNCE' || parseFloat(l.overdue_amt) > 0);
+      const borrowers = BDFL.data.allBorrowers || BDFL.data.users || [];
+      document.getElementById('rec-root').innerHTML = `
+        <div class="card">
+          <div class="card-head"><span>Overdue &amp; Bounce Recovery</span><span class="badge b-red">${overdueLoans.length} DUE</span></div>
+          ${overdueLoans.length === 0 ? `<p class="sub">Zero overdue accounts right now.</p>` : overdueLoans.map(l => `<div class="ledger-item overdue"><strong>${l.loan_id}</strong> (BDFL-${l.uid})<br/><span style="font-size:12px;">Overdue: <b>${fmtINR(l.overdue_amt)}</b> + Fine: <b>${fmtINR(l.fine_amt)}</b></span></div>`).join('')}
+        </div>
+        <div class="card">
+          <div class="card-head"><span>Borrower Call Directory</span></div>
+          ${borrowers.map(b => `<div class="row"><div><strong>${b.full_name}</strong> (BDFL-${b.uid})<br/><span style="font-size:11px;color:var(--muted);">${b.address}</span></div><a href="tel:${b.mobile}" class="btn btn-accent btn-sm">Call ${b.mobile}</a></div>`).join('')}
+        </div>
+      `;
+    });
+  }
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Shareable Payment Link Generator | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card">
+    <div class="card-head"><span>Shareable Payment Link Generator</span><span class="badge b-amber">WHATSAPP / SMS</span></div>
+    <div class="field"><label class="lbl">Amount (₹) *</label><input class="inp" type="number" id="pl-amt" value="1500" /></div>
+    <div class="field"><label class="lbl">Customer Name</label><input class="inp" id="pl-name" placeholder="Borrower Name" /></div>
+    <div class="field"><label class="lbl">Loan A/C Number</label><input class="inp" id="pl-loan" placeholder="BDFL-LN-..." /></div>
+    <div class="field"><label class="lbl">Warning Notice Preset</label>
+      <select class="sel" id="pl-warn">
+        <option value="WARNING: Your BDFL repayment is overdue. Pay immediately to avoid ₹500 late fine & CIBIL drop.">Overdue + ₹500 Fine Warning</option>
+        <option value="REMINDER: Pay your BDFL EMI on time to protect your CIBIL score.">Standard EMI Reminder</option>
+        <option value="FINAL NOTICE: Immediate payment required to avoid legal & CIBIL default reporting.">Final Overdue Legal Notice</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="buildShareUrl()">Generate Link &amp; Message</button>
+    <div id="pl-res" style="display:none;margin-top:12px;">
+      <textarea class="txt" id="pl-msg" rows="6" readonly></textarea>
+      <div class="grid-2" style="margin-top:8px;">
+        <button class="btn btn-outline" onclick="navigator.clipboard.writeText(document.getElementById('pl-msg').value);toast('Copied!')">Copy Message</button>
+        <a id="pl-wa" target="_blank" class="btn btn-accent">Share on WhatsApp</a>
+      </div>
+    </div>
+  </div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER', 'DEALER', 'FIELD_OFFICER', 'COLLECTION_AGENT', 'ADMIN'])) {}
+  function buildShareUrl() {
+    const amt = document.getElementById('pl-amt').value;
+    const name = document.getElementById('pl-name').value;
+    const loan = document.getElementById('pl-loan').value;
+    const warn = document.getElementById('pl-warn').value;
+    const dir = location.href.substring(0, location.href.lastIndexOf('/') + 1);
+    const link = `${dir}pay.html?a=${encodeURIComponent(amt)}&n=${encodeURIComponent(name)}&l=${encodeURIComponent(loan)}`;
+    const msg = `*BHARAT DIGITAL FINANCE LIMITED (BDFL)*\nOfficial Repayment Request\nCustomer: ${name || 'Borrower'}\nLoan A/C: ${loan || 'Active Loan'}\nPayable: ₹ ${amt}\n\n${warn}\n\nPay Now: ${link}`;
+    document.getElementById('pl-msg').value = msg;
+    document.getElementById('pl-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    document.getElementById('pl-res').style.display = 'block';
+  }
+
+  </script>
+</body>
+</html>

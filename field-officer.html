@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Field Officer Desk | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div id="fo-root"><div class="card"><p class="sub">Loading Field Officer Desk...</p></div></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['FIELD_OFFICER', 'COLLECTION_AGENT'])) {
+    syncPortal(() => {
+      const u = BDFL.user, custs = BDFL.data.customers || [], allLoans = BDFL.data.loans || [];
+      const myLoans = allLoans.filter(l => String(l.originated_by).includes(u.uid) && l.status !== 'REJECTED');
+      let loanInc = 0, csInc = 0;
+      myLoans.forEach(l => {
+        loanInc += Math.round((parseFloat(l.principal) || 0) * 0.01);
+        if (parseFloat(l.cross_sale) > 0) csInc += 145;
+      });
+      const baseSal = parseFloat(u.base_salary) || 0;
+      const dir = location.href.substring(0, location.href.lastIndexOf('/') + 1);
+      const refUrl = `${dir}register.html?ref=${u.uid}`;
+      document.getElementById('fo-root').innerHTML = `
+        <div class="hero">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:800;color:#FACC15;">FIELD OFFICER &amp; COLLECTION DESK</span>
+            <span class="badge" style="background:#fff;color:var(--navy);">${u.acc_status}</span>
+          </div>
+          <h2 style="font-size:19px;margin:4px 0;">${u.full_name}</h2>
+          <p style="font-size:12px;">Code: <b>${u.dealer_code}</b> | Ref ID: <b>${u.uid}</b></p>
+          <button class="btn btn-gold btn-sm" style="margin-top:8px;" onclick="navigator.clipboard.writeText('${refUrl}');toast('FO Referral Link Copied!')">Copy Customer Onboarding Link</button>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>Salary &amp; Incentive Ledger</span><span class="badge b-green">1% + 10% CS</span></div>
+          <div class="grid-3" style="text-align:center;">
+            <div class="tile">Base Salary<br/><strong style="font-size:15px;">${fmtINR(baseSal)}</strong></div>
+            <div class="tile">Incentive<br/><strong style="font-size:15px;color:var(--emerald);">${fmtINR(loanInc + csInc)}</strong></div>
+            <div class="tile">Total Payout<br/><strong style="font-size:15px;">${fmtINR(baseSal + loanInc + csInc)}</strong></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>Originate Loan (120-Day / Consumer)</span><span class="badge b-blue">FIELD LOS</span></div>
+          <form onsubmit="submitFOLoan(event)">
+            <div class="field"><label class="lbl">Select Referred Customer *</label>
+              <select class="sel" id="st-cust" required>
+                <option value="">-- Choose Customer --</option>
+                ${custs.map(c => `<option value="${c.uid}">BDFL-${c.uid} — ${c.full_name}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field"><label class="lbl">Product Category *</label>
+              <select class="sel" id="fo-prod" onchange="document.getElementById('fo-cons-wrap').style.display=this.value==='Consumer Durable Loan'?'block':'none'">
+                <option value="Daily Installment Loan (120 Days)">Daily Installment Loan (15–120 Days)</option>
+                <option value="Consumer Durable Loan">Consumer Durable Loan (6–12 Months)</option>
+              </select>
+            </div>
+            <div id="fo-cons-wrap" style="display:none;">
+              <div class="field"><label class="lbl">Product Name</label><input class="inp" id="st-item" /></div>
+              <div class="field"><label class="lbl">IMEI / Serial</label><input class="inp" id="st-imei" /></div>
+              <div class="field"><label class="lbl">Tenure (Months)</label><select class="sel" id="st-months"><option value="6">6</option><option value="10" selected>10</option><option value="12">12</option></select></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label class="lbl">Loan Amount (₹) *</label><input class="inp" type="number" id="st-amt" value="10000" required /></div>
+              <div class="field"><label class="lbl">Days (If Daily Loan)</label><input class="inp" type="number" id="fo-days" value="120" min="15" max="120" /></div>
+            </div>
+            <button class="btn btn-primary" type="submit" ${u.acc_status !== 'ACTIVE' ? 'disabled' : ''}>Submit Loan for Approval</button>
+          </form>
+        </div>
+      `;
+    });
+  }
+  async function submitFOLoan(e) {
+    e.preventDefault();
+    const amt = parseFloat(document.getElementById('st-amt').value) || 0;
+    const prod = document.getElementById('fo-prod').value;
+    const isCons = prod === 'Consumer Durable Loan';
+    let intr = 0, pf = 0, cs = 0, dbd = 0, tot = 0, emi = 0, tVal = 0, tUnit = '';
+    if (isCons) {
+      tVal = parseInt(document.getElementById('st-months').value, 10); tUnit = 'Months';
+      intr = Math.round(amt * 0.01 * tVal); pf = 550; cs = 1450; dbd = Math.round(amt * 0.05);
+      tot = amt + intr + pf + cs; emi = Math.ceil(tot / tVal);
+    } else {
+      tVal = parseInt(document.getElementById('fo-days').value, 10) || 120; tUnit = 'Days';
+      intr = Math.round(amt * (0.20 * (tVal / 120))); tot = amt + intr; emi = Math.ceil(tot / tVal);
+    }
+    const res = await apiCall({
+      action: 'createLoan',
+      loan: {
+        uid: document.getElementById('st-cust').value, product_type: prod,
+        asset_name: document.getElementById('st-item')?.value || 'Working Capital',
+        imei: document.getElementById('st-imei')?.value || 'N/A',
+        principal: amt, interest_amt: intr, pf_fee: pf, cross_sale: cs, dbd_amt: dbd,
+        total_payable: tot, emi_amt: emi, tenure_val: tVal, tenure_unit: tUnit,
+        overdue_amt: 0, fine_amt: 500, paid_inst: 0, tot_inst: tVal,
+        start_date: new Date().toISOString().slice(0, 10),
+        next_due_date: new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 10),
+        status: 'PENDING', originated_by: `FO:${BDFL.user.uid} (${BDFL.user.full_name})`
+      }
+    });
+    if (res && res.ok) { toast('Loan submitted!'); location.reload(); }
+  }
+
+  </script>
+</body>
+</html>

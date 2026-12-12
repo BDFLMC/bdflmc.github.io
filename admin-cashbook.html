@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Branch Cashbook | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card">
+    <div class="card-head"><span>Branch Cashbook &amp; Handover</span><span class="badge b-green">LEDGER</span></div>
+    <form onsubmit="addCash(event)">
+      <div class="field"><label class="lbl">Entry Type *</label>
+        <select class="sel" id="cb-type">
+          <option value="CASH_HANDOVER">Cash Handover (FO to Branch)</option>
+          <option value="FIELD_COLLECTION">Field EMI Cash Collection</option>
+          <option value="SALARY_PAYOUT">FO Salary &amp; Incentive Payout</option>
+          <option value="DEALER_SETTLEMENT">Dealer 95% Net Settlement</option>
+        </select>
+      </div>
+      <div class="field"><label class="lbl">Amount (₹) *</label><input class="inp" type="number" id="cb-amt" required /></div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">From Party *</label><input class="inp" id="cb-from" required /></div>
+        <div class="field"><label class="lbl">To Party *</label><input class="inp" id="cb-to" required /></div>
+      </div>
+      <div class="field"><label class="lbl">Notes *</label><input class="inp" id="cb-note" required /></div>
+      <button class="btn btn-primary" type="submit">Record Cash Entry</button>
+    </form>
+  </div>
+  <div class="card" id="cb-list"><p class="sub">Loading cash register...</p></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['ADMIN'])) {
+    syncPortal(() => {
+      const entries = BDFL.data.cashbook || [];
+      document.getElementById('cb-list').innerHTML = `<div class="card-head"><span>Cash Register (${entries.length})</span></div>` +
+        entries.map(c => `<div class="row"><div><strong>${c.cash_id}</strong> (${c.entry_type})<br/><span style="font-size:11px;color:var(--muted);">${c.from_party} &rarr; ${c.to_party} | ${c.notes}</span></div><strong>${fmtINR(c.amount)}</strong></div>`).join('');
+    });
+  }
+  async function addCash(e) {
+    e.preventDefault();
+    const res = await apiCall({
+      action: 'addCashbook',
+      entry: {
+        entry_type: document.getElementById('cb-type').value,
+        amount: document.getElementById('cb-amt').value,
+        from_party: document.getElementById('cb-from').value,
+        to_party: document.getElementById('cb-to').value,
+        notes: document.getElementById('cb-note').value,
+        date: new Date().toISOString().slice(0, 10)
+      }
+    });
+    if (res && res.ok) { toast('Recorded!'); location.reload(); }
+  }
+
+  </script>
+</body>
+</html>

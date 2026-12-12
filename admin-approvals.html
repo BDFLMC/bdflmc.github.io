@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Admin Approvals & UTR | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div id="adm-app-root"><div class="card"><p class="sub">Loading approval queue...</p></div></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['ADMIN'])) {
+    syncPortal(() => {
+      const pendingLoans = (BDFL.data.loans || []).filter(l => ['PENDING', 'APPROVED', 'DISBURSEMENT', 'DISB-HOLD'].includes(String(l.status).toUpperCase()));
+      const payments = BDFL.data.payments || [];
+      document.getElementById('adm-app-root').innerHTML = `
+        <div class="card">
+          <div class="card-head"><span>1. Loan Approval &amp; Disbursement Queue (${pendingLoans.length})</span></div>
+          ${pendingLoans.length === 0 ? `<p class="sub">No pending loan requests.</p>` : pendingLoans.map(l => `
+            <div class="ledger-item">
+              <strong>${l.loan_id}</strong> (BDFL-${l.uid}) &bull; <span class="badge b-amber">${l.status}</span><br/>
+              <span style="font-size:12px;">${l.product_type} | Principal: ${fmtINR(l.principal)} | By: ${l.originated_by}</span>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">
+                <button class="btn btn-accent btn-sm" onclick="setLoanSt('${l.loan_id}', 'APPROVED')">Approve</button>
+                <button class="btn btn-primary btn-sm" onclick="setLoanSt('${l.loan_id}', 'DISBURSEMENT')">Disbursement</button>
+                <button class="btn btn-accent btn-sm" onclick="setLoanSt('${l.loan_id}', 'DISBURSED')">Disbursed</button>
+                <button class="btn btn-gold btn-sm" onclick="setLoanSt('${l.loan_id}', 'DISB-HOLD')">Disb-Hold</button>
+                <button class="btn btn-danger btn-sm" onclick="setLoanSt('${l.loan_id}', 'REJECTED')">Reject</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="card">
+          <div class="card-head"><span>2. UTR &amp; Payment Verification (${payments.length})</span></div>
+          ${payments.map(p => `
+            <div class="ledger-item ${p.status === 'NOT_RECEIVED' ? 'overdue' : ''}">
+              <strong>${p.tx_id}</strong> (BDFL-${p.uid}) &bull; <span class="badge ${p.status === 'PAID' ? 'b-green' : 'b-amber'}">${p.status}</span><br/>
+              <span style="font-size:12px;">Loan: ${p.loan_id} | Amt: <b>${fmtINR(p.amount)}</b> | UTR: <b>${p.utr}</b></span>
+              <div class="grid-3" style="margin-top:8px;">
+                <button class="btn btn-accent btn-sm" onclick="verifyPay('${p.tx_id}', 'PAID')">Verify PAID</button>
+                <button class="btn btn-danger btn-sm" onclick="verifyPay('${p.tx_id}', 'NOT_RECEIVED')">Bounce (Lock)</button>
+                <button class="btn btn-outline btn-sm" onclick="delPay('${p.tx_id}')">Delete</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    });
+  }
+  async function setLoanSt(loanId, status) {
+    const utr = status === 'DISBURSED' ? (prompt('Enter Bank Disbursement UTR:', 'NEFT' + Date.now()) || '') : '';
+    const res = await apiCall({ action: 'updateLoan', loan_id: loanId, updates: { status, disb_utr: utr } });
+    if (res && res.ok) { toast('Updated: ' + status); location.reload(); }
+  }
+  async function verifyPay(txId, status) {
+    const res = await apiCall({ action: 'updatePayment', tx_id: txId, updates: { status } });
+    if (res && res.ok) { toast('Payment: ' + status); location.reload(); }
+  }
+  async function delPay(txId) {
+    if (!confirm('Delete payment record?')) return;
+    const res = await apiCall({ action: 'deleteRecord', sheet: 'Payments', keyCol: 'tx_id', keyVal: txId });
+    if (res && res.ok) { toast('Deleted!'); location.reload(); }
+  }
+
+  </script>
+</body>
+</html>

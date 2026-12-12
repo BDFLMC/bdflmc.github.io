@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Admin Loans & OCR | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card" style="background:#EFF6FF;border:1.5px dashed var(--navy);">
+    <div class="card-head"><span>Smart OCR Scanner (Tesseract.js)</span><span class="badge b-blue">AUTO-FILL</span></div>
+    <p class="sub">Upload a loan card or UPI receipt screenshot to auto-extract Customer ID, Loan ID &amp; UTR.</p>
+    <input type="file" accept="image/*" onchange="runAdminOCR(this)" class="inp" />
+    <div id="ocr-status" style="font-size:12px;font-weight:700;color:var(--navy);margin-top:6px;"></div>
+    <textarea id="ocr-raw" class="txt" rows="3" style="display:none;font-size:11px;margin-top:6px;" readonly></textarea>
+  </div>
+  <div class="card">
+    <div class="card-head"><span>Update Customer InstaCard Limit</span></div>
+    <form onsubmit="adminUpdateLimit(event)">
+      <div class="grid-2">
+        <div class="field"><label class="lbl">Customer ID *</label><input class="inp" id="lim-uid" placeholder="368726" required /></div>
+        <div class="field"><label class="lbl">Card Limit (₹) *</label><input class="inp" type="number" id="lim-val" placeholder="50000" required /></div>
+      </div>
+      <button class="btn btn-primary" type="submit">Update Card Limit</button>
+    </form>
+  </div>
+  <div class="card" id="adm-loans-list"><p class="sub">Loading loans...</p></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['ADMIN'])) {
+    syncPortal(() => {
+      const loans = BDFL.data.loans || [];
+      document.getElementById('adm-loans-list').innerHTML = `<div class="card-head"><span>Manage All Loans &amp; Overdue Fines (${loans.length})</span></div>` +
+        loans.map(l => `
+          <div class="ledger-item ${l.status === 'OVERDUE' ? 'overdue' : ''}">
+            <strong>${l.loan_id}</strong> (Customer: BDFL-${l.uid}) &bull; <span class="badge b-blue">${l.status}</span><br/>
+            <span style="font-size:12px;">Principal: ${fmtINR(l.principal)} | EMI: ${fmtINR(l.emi_amt)} | Overdue: ${fmtINR(l.overdue_amt)} | Fine: ${fmtINR(l.fine_amt)}</span>
+            <div class="grid-3" style="margin-top:8px;">
+              <button class="btn btn-danger btn-sm" onclick="markOverdue('${l.loan_id}', '${l.emi_amt}')">Overdue (+₹500)</button>
+              <button class="btn btn-accent btn-sm" onclick="markClosed('${l.loan_id}')">Close (NOC)</button>
+              <button class="btn btn-outline btn-sm" onclick="delLoan('${l.loan_id}')">Delete</button>
+            </div>
+          </div>
+        `).join('');
+    });
+  }
+  function runAdminOCR(input) {
+    if (!input.files || !input.files[0]) return;
+    const st = document.getElementById('ocr-status'), raw = document.getElementById('ocr-raw');
+    st.textContent = 'Scanning with Tesseract OCR...';
+    Tesseract.recognize(input.files[0], 'eng').then(res => {
+      const txt = res.data.text || ''; raw.value = txt; raw.style.display = 'block';
+      const cid = txt.match(/BDFL[-\s]?(\d{5,8})/i);
+      if (cid) document.getElementById('lim-uid').value = cid[1];
+      st.textContent = 'OCR Complete!';
+    }).catch(() => { st.textContent = 'OCR failed.'; });
+  }
+  async function adminUpdateLimit(e) {
+    e.preventDefault();
+    const res = await apiCall({ action: 'updateUser', uid: document.getElementById('lim-uid').value.trim(), updates: { card_limit: document.getElementById('lim-val').value, card_admin_status: 'ACTIVE' } });
+    if (res && res.ok) { toast('Card Limit Updated!'); location.reload(); }
+  }
+  async function markOverdue(loanId, emi) {
+    const res = await apiCall({ action: 'updateLoan', loan_id: loanId, updates: { status: 'OVERDUE', overdue_amt: emi, fine_amt: 500 } });
+    if (res && res.ok) { toast('Marked Overdue + ₹500 Fine'); location.reload(); }
+  }
+  async function markClosed(loanId) {
+    const res = await apiCall({ action: 'updateLoan', loan_id: loanId, updates: { status: 'CLOSED', overdue_amt: 0, fine_amt: 0 } });
+    if (res && res.ok) { toast('Loan CLOSED & NOC Unlocked!'); location.reload(); }
+  }
+  async function delLoan(loanId) {
+    if (!confirm('Delete loan?')) return;
+    const res = await apiCall({ action: 'deleteRecord', sheet: 'Loans', keyCol: 'loan_id', keyVal: loanId });
+    if (res && res.ok) { toast('Deleted!'); location.reload(); }
+  }
+
+  </script>
+</body>
+</html>

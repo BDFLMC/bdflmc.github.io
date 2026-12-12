@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Branded Payment QR | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card">
+    <div class="card-head"><span>BDFL Branded Payment QR</span><span class="badge b-blue">1200x1200 HD</span></div>
+    <p class="sub">Generate high-resolution Bharat Digital Finance Limited QR (Q064772617@ybl).</p>
+    <div class="field"><label class="lbl">Payment Amount (₹) *</label><input class="inp" type="number" id="qr-amt-inp" value="500" min="1" /></div>
+    <button class="btn btn-primary" onclick="generate1200QR()">Generate Branded QR</button>
+    <div id="qr-out" style="display:none;text-align:center;margin-top:14px;">
+      <img id="qr-img-el" style="width:100%;max-width:340px;border-radius:12px;border:1px solid #CBD5E1;" />
+      <div class="grid-2" style="margin-top:10px;">
+        <a id="qr-dl-btn" class="btn btn-accent" download="BDFL_Payment_QR.png">Download PNG</a>
+        <a id="qr-upi-btn" class="btn btn-outline">Open UPI App</a>
+      </div>
+    </div>
+  </div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER', 'DEALER', 'FIELD_OFFICER', 'COLLECTION_AGENT', 'ADMIN'])) {
+    const am = new URLSearchParams(location.search).get('am');
+    if (am && parseFloat(am) > 0) {
+      document.getElementById('qr-amt-inp').value = am;
+      setTimeout(generate1200QR, 150);
+    }
+  }
+  function generate1200QR() {
+    const amt = parseFloat(document.getElementById('qr-amt-inp').value);
+    if (!amt || amt <= 0 || typeof qrcode !== 'function') { toast('Enter valid amount'); return; }
+    const uri = `upi://pay?pa=${BDFL.cfg.vpaQr}&pn=${encodeURIComponent('Bharat Digital Finance Limited')}&cu=INR&am=${amt}`;
+    const qr = qrcode(0, 'H'); qr.addData(uri); qr.make();
+    const size = 1200, canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#003B8E'; ctx.lineWidth = 14; ctx.strokeRect(24, 24, size - 48, size - 48);
+    ctx.fillStyle = '#003B8E'; ctx.fillRect(24, 24, size - 48, 170);
+    ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 34px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('BHARAT DIGITAL FINANCE LIMITED', 600, 120);
+    const mc = qr.getModuleCount(), qrArea = 620, bx = (size - qrArea) / 2, by = 240, cell = qrArea / mc;
+    ctx.fillStyle = '#000000';
+    for (let r = 0; r < mc; r++) {
+      for (let c = 0; c < mc; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect(Math.round(bx + c * cell), Math.round(by + r * cell), Math.ceil(cell), Math.ceil(cell));
+      }
+    }
+    ctx.fillStyle = '#003B8E'; ctx.fillRect(540, by + qrArea / 2 - 26, 120, 52);
+    ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 26px Arial'; ctx.fillText('BDFL', 600, by + qrArea / 2 + 9);
+    ctx.fillStyle = '#18A558'; ctx.font = 'bold 46px Arial'; ctx.fillText('Payable: ₹ ' + amt, 600, 960);
+    ctx.fillStyle = '#0F172A'; ctx.font = 'bold 28px Arial'; ctx.fillText('UPI ID: ' + BDFL.cfg.vpaQr, 600, 1020);
+    ctx.fillStyle = '#475569'; ctx.font = '24px Arial'; ctx.fillText('Scan with GPay, PhonePe, Paytm or any UPI App', 600, 1080);
+    const dataUrl = canvas.toDataURL('image/png');
+    document.getElementById('qr-img-el').src = dataUrl;
+    document.getElementById('qr-dl-btn').href = dataUrl;
+    document.getElementById('qr-upi-btn').href = uri;
+    document.getElementById('qr-out').style.display = 'block';
+  }
+
+  </script>
+</body>
+</html>

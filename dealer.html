@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Partner Dealer Desk | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div id="dlr-root"><div class="card"><p class="sub">Loading Dealer Portal...</p></div></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['DEALER'])) {
+    syncPortal(() => {
+      const u = BDFL.user;
+      const custs = BDFL.data.customers || [];
+      const dir = location.href.substring(0, location.href.lastIndexOf('/') + 1);
+      const refUrl = `${dir}register.html?ref=${u.uid}`;
+      document.getElementById('dlr-root').innerHTML = `
+        <div class="hero">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:800;color:#FACC15;">PARTNER DEALER NETWORK</span>
+            <span class="badge" style="background:#fff;color:var(--navy);">${u.acc_status}</span>
+          </div>
+          <h2 style="font-size:19px;margin:4px 0;">${u.shop_name}</h2>
+          <p style="font-size:12px;">Dealer Code: <b>${u.dealer_code}</b> | Referral ID: <b>${u.uid}</b></p>
+          <div style="margin-top:10px;background:rgba(255,255,255,0.14);padding:9px;border-radius:9px;">
+            <div style="font-size:10px;font-weight:700;">CUSTOMER REFERRAL LINK</div>
+            <input class="inp" style="min-height:34px;font-size:11.5px;margin:4px 0;" value="${refUrl}" readonly />
+            <button class="btn btn-gold btn-sm" onclick="navigator.clipboard.writeText('${refUrl}');toast('Dealer Referral Link Copied!')">Copy Referral Link</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>Originate Consumer Durable Loan</span><span class="badge b-blue">5% DBD</span></div>
+          <form onsubmit="submitDlrLoan(event)">
+            <div class="field"><label class="lbl">Select Referred Customer *</label>
+              <select class="sel" id="st-cust" required>
+                <option value="">-- Choose Customer --</option>
+                ${custs.map(c => `<option value="${c.uid}">BDFL-${c.uid} — ${c.full_name} (${c.mobile})</option>`).join('')}
+              </select>
+            </div>
+            <div class="field"><label class="lbl">Product / Model Name *</label><input class="inp" id="st-item" required /></div>
+            <div class="field"><label class="lbl">Serial / IMEI Number *</label><input class="inp" id="st-imei" required /></div>
+            <div class="grid-2">
+              <div class="field"><label class="lbl">Product MRP (₹) *</label><input class="inp" type="number" id="st-mrp" value="15000" oninput="calcDlr()" required /></div>
+              <div class="field"><label class="lbl">Down Payment (₹) *</label><input class="inp" type="number" id="st-dp" value="3000" oninput="calcDlr()" required /></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label class="lbl">Loan Amount (₹) *</label><input class="inp" type="number" id="st-amt" value="12000" oninput="calcDlr()" required /></div>
+              <div class="field"><label class="lbl">Tenure (Months) *</label>
+                <select class="sel" id="st-months" onchange="calcDlr()">
+                  <option value="6">6 Months</option><option value="8">8 Months</option><option value="10" selected>10 Months</option><option value="12">12 Months</option>
+                </select>
+              </div>
+            </div>
+            <div class="alert a-info" id="st-calc-box">Consumer Loan (10M): EMI ₹1,520/mo | Total ₹15,200 | 5% DBD: ₹600 | Net Dealer Payout: ₹11,400</div>
+            <button class="btn btn-primary" type="submit" ${u.acc_status !== 'ACTIVE' ? 'disabled' : ''}>Submit Consumer Loan</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>My Referred Customers (${custs.length})</span></div>
+          ${custs.length === 0 ? `<p class="sub">No referred customers yet.</p>` : custs.map(c => `<div class="row"><div><strong>${c.full_name}</strong> (BDFL-${c.uid})<br/><span style="font-size:11px;color:var(--muted);">${c.mobile} | KYC: ${c.kyc_status}</span></div><span class="badge b-green">Limit ₹${c.card_limit}</span></div>`).join('')}
+        </div>
+      `;
+    });
+  }
+  function calcDlr() {
+    const mrp = parseFloat(document.getElementById('st-mrp').value) || 0, dp = parseFloat(document.getElementById('st-dp').value) || 0;
+    let amt = parseFloat(document.getElementById('st-amt').value) || 0;
+    if (document.activeElement && (document.activeElement.id === 'st-mrp' || document.activeElement.id === 'st-dp')) {
+      amt = Math.max(0, mrp - dp); document.getElementById('st-amt').value = amt;
+    }
+    const m = parseInt(document.getElementById('st-months').value, 10) || 10;
+    const intr = Math.round(amt * 0.01 * m), pf = 550, cs = 1450, dbd = Math.round(amt * 0.05);
+    const tot = amt + intr + pf + cs, emi = Math.ceil(tot / m);
+    document.getElementById('st-calc-box').innerHTML = `Consumer Loan (${m}M @ 1% flat): Total <b>${fmtINR(tot)}</b> | EMI: <b>${fmtINR(emi)}/mo</b><br/>5% DBD: <b>${fmtINR(dbd)}</b> &rarr; Net Dealer Payout: <b>${fmtINR(amt - dbd)}</b>`;
+  }
+  async function submitDlrLoan(e) {
+    e.preventDefault();
+    const amt = parseFloat(document.getElementById('st-amt').value) || 0;
+    const m = parseInt(document.getElementById('st-months').value, 10) || 10;
+    const intr = Math.round(amt * 0.01 * m), pf = 550, cs = 1450, dbd = Math.round(amt * 0.05);
+    const tot = amt + intr + pf + cs, emi = Math.ceil(tot / m);
+    const res = await apiCall({
+      action: 'createLoan',
+      loan: {
+        uid: document.getElementById('st-cust').value, product_type: 'Consumer Durable Loan',
+        asset_name: document.getElementById('st-item').value, imei: document.getElementById('st-imei').value,
+        mrp: document.getElementById('st-mrp').value, down_payment: document.getElementById('st-dp').value,
+        principal: amt, interest_amt: intr, pf_fee: pf, cross_sale: cs, dbd_amt: dbd,
+        total_payable: tot, emi_amt: emi, tenure_val: m, tenure_unit: 'Months',
+        overdue_amt: 0, fine_amt: 500, paid_inst: 0, tot_inst: m,
+        start_date: new Date().toISOString().slice(0, 10),
+        next_due_date: new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 10),
+        status: 'PENDING', originated_by: `DEALER:${BDFL.user.uid} (${BDFL.user.shop_name})`
+      }
+    });
+    if (res && res.ok) { toast('Consumer Loan Submitted!'); location.reload(); }
+  }
+
+  </script>
+</body>
+</html>

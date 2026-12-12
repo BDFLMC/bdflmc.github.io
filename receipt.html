@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Payment Receipt | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card" id="rcp-root"><p class="sub">Loading Receipt...</p></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER'])) {
+    syncPortal(() => {
+      const pays = BDFL.data.payments || [];
+      const txId = new URLSearchParams(location.search).get('tx');
+      const tx = pays.find(p => p.tx_id === txId) || pays[0];
+      if (!tx) { document.getElementById('rcp-root').innerHTML = `<p class="sub">Receipt not found.</p>`; return; }
+      document.getElementById('rcp-root').innerHTML = `
+        <div class="no-print grid-2" style="margin-bottom:10px;">
+          <a class="btn btn-outline btn-sm" href="home.html">&larr; Home</a>
+          <button class="btn btn-primary btn-sm" onclick="window.print()">Print Receipt</button>
+        </div>
+        <div class="doc-paper">
+          <div class="doc-hdr"><strong>BHARAT DIGITAL FINANCE LIMITED</strong><br/><span style="font-size:11px;">OFFICIAL PAYMENT RECEIPT</span></div>
+          <div class="row"><span class="row-k">Receipt ID</span><span class="row-v">${tx.tx_id}</span></div>
+          <div class="row"><span class="row-k">Loan Account</span><span class="row-v">${tx.loan_id}</span></div>
+          <div class="row"><span class="row-k">Amount Paid</span><span class="row-v">${fmtINR(tx.amount)}</span></div>
+          <div class="row"><span class="row-k">UTR / Reference</span><span class="row-v">${tx.utr}</span></div>
+          <div class="row"><span class="row-k">Payment Mode</span><span class="row-v">${tx.pay_mode}</span></div>
+          <div class="row"><span class="row-k">Date &amp; Status</span><span class="row-v">${tx.pay_date} (${tx.status})</span></div>
+        </div>
+      `;
+    });
+  }
+
+  </script>
+</body>
+</html>

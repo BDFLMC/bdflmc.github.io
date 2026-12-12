@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Key Fact Statement (KFS) | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card" id="kfs-root"><p class="sub">Loading KFS...</p></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER'])) {
+    syncPortal(() => {
+      const u = BDFL.user, loans = BDFL.data.loans || [];
+      const reqId = new URLSearchParams(location.search).get('loan');
+      const l = loans.find(x => x.loan_id === reqId) || loans[0];
+      if (!l) return;
+      document.getElementById('kfs-root').innerHTML = `
+        <div class="no-print grid-2" style="margin-bottom:10px;">
+          <a class="btn btn-outline btn-sm" href="documents.html?loan=${encodeURIComponent(l.loan_id)}">&larr; Back</a>
+          <button class="btn btn-primary btn-sm" onclick="window.print()">Download KFS PDF</button>
+        </div>
+        <div class="doc-paper">
+          <div class="doc-hdr"><strong>BHARAT DIGITAL FINANCE LIMITED</strong><br/><span style="font-size:11px;">KEY FACT STATEMENT (KFS)</span></div>
+          <p style="font-size:12px;margin-bottom:8px;">Borrower: <b>${u.full_name}</b> | PAN: <b>${u.pan}</b> | Loan ID: <b>${l.loan_id}</b></p>
+          <table class="tbl">
+            <tr><th>Parameter</th><th>Terms &amp; Charges</th></tr>
+            <tr><td>Product Type</td><td>${l.product_type}</td></tr>
+            <tr><td>Sanctioned Principal</td><td>${fmtINR(l.principal)}</td></tr>
+            <tr><td>Interest &amp; Tenure</td><td>${fmtINR(l.interest_amt)} (${l.tenure_val} ${l.tenure_unit})</td></tr>
+            <tr><td>Upfront Fees (PF / Cross-Sale)</td><td>PF: ${fmtINR(l.pf_fee)} | Cross-Sale: ${fmtINR(l.cross_sale)}</td></tr>
+            <tr><td>Total Repayment Amount</td><td><strong>${fmtINR(l.total_payable)}</strong> (Installment: ${fmtINR(l.emi_amt)})</td></tr>
+            <tr><td>Overdue Penalty &amp; Card Rule</td><td>₹500 / 5% Bounce Fine + Automatic InstaCard Freeze</td></tr>
+          </table>
+        </div>
+      `;
+    });
+  }
+
+  </script>
+</body>
+</html>

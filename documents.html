@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Documents & NOC Vault | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card" id="docs-root"><p class="sub">Loading documents...</p></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER'])) {
+    syncPortal(() => {
+      const loans = BDFL.data.loans || [];
+      const reqId = new URLSearchParams(location.search).get('loan');
+      const l = loans.find(x => x.loan_id === reqId) || loans[0];
+      if (!l) {
+        document.getElementById('docs-root').innerHTML = `<div class="card-head"><span>Documents &amp; NOC</span></div><p class="sub">No loan accounts found on your profile.</p>`;
+        return;
+      }
+      const isClosed = String(l.status || '').toUpperCase() === 'CLOSED';
+      const q = '?loan=' + encodeURIComponent(l.loan_id);
+      document.getElementById('docs-root').innerHTML = `
+        <div class="card-head"><span>Loan Documents &amp; NOC Vault</span><span class="badge b-green">PDF READY</span></div>
+        <div class="field">
+          <label class="lbl">Select Loan Account</label>
+          <select class="sel" onchange="location.href='documents.html?loan='+encodeURIComponent(this.value)">
+            ${loans.map(x => `<option value="${x.loan_id}" ${x.loan_id === l.loan_id ? 'selected' : ''}>${x.loan_id} — ${fmtINR(x.principal)} (${x.status})</option>`).join('')}
+          </select>
+        </div>
+        <div class="row"><div><strong>1. Statement of Account (SOA)</strong><br/><span style="font-size:11px;color:var(--muted);">Repayment ledger &amp; overdue highlight</span></div><a class="btn btn-primary btn-sm" href="soa.html${q}">Open SOA</a></div>
+        <div class="row"><div><strong>2. Key Fact Statement (KFS)</strong><br/><span style="font-size:11px;color:var(--muted);">APR, fees &amp; fair practice schedule</span></div><a class="btn btn-outline btn-sm" href="kfs.html${q}">Open KFS</a></div>
+        <div class="row"><div><strong>3. Digital Loan Agreement</strong><br/><span style="font-size:11px;color:var(--muted);">Sanction letter &amp; signed contract</span></div><a class="btn btn-outline btn-sm" href="agreement.html${q}">Open PDF</a></div>
+        <div class="row">
+          <div><strong>4. No Objection Certificate (NOC)</strong><br/><span style="font-size:11px;color:var(--muted);">${isClosed ? 'Zero-dues certificate unlocked' : 'Locked until loan is CLOSED'}</span></div>
+          ${isClosed ? `<a class="btn btn-accent btn-sm" href="noc.html${q}">Download NOC</a>` : `<span class="badge b-red">LOCKED</span>`}
+        </div>
+      `;
+    });
+  }
+
+  </script>
+</body>
+</html>

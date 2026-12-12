@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>Open Borrower Account | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card">
+    <div class="card-head"><span>Open Borrower Account</span><span class="badge b-green">CUSTOMER</span></div>
+    <form onsubmit="handleReg(event)">
+      <div class="field"><label class="lbl">Full Name (As per PAN) *</label><input class="inp" id="r-name" required /></div>
+      <div class="field"><label class="lbl">Mobile Number (Login ID) *</label><input class="inp" id="r-mob" type="tel" maxlength="10" pattern="[0-9]{10}" required /></div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">Password (Min 8) *</label><input class="inp" id="r-pass" type="password" minlength="8" required /></div>
+        <div class="field"><label class="lbl">Confirm Password *</label><input class="inp" id="r-pass2" type="password" minlength="8" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">Date of Birth *</label><input class="inp" id="r-dob" type="date" required /></div>
+        <div class="field"><label class="lbl">Gender *</label><select class="sel" id="r-gender"><option>Male</option><option>Female</option><option>Other</option></select></div>
+      </div>
+      <div class="field"><label class="lbl">Monthly Net Income (₹) *</label><input class="inp" id="r-inc" type="number" value="15000" oninput="document.getElementById('r-lim-prev').textContent = fmtINR(calcIncomeCardLimit(this.value))" required /></div>
+      <div class="alert a-ok">Eligible BDFL InstaCard Limit (1.5x Income): <strong id="r-lim-prev">₹ 22,500</strong></div>
+      <div class="field"><label class="lbl">Full Address &amp; PIN *</label><input class="inp" id="r-addr" placeholder="Area, City, State - PIN" required /></div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">PAN Number *</label><input class="inp" id="r-pan" style="text-transform:uppercase;" required /></div>
+        <div class="field"><label class="lbl">ID Last 4 Digits *</label><input class="inp" id="r-idno" placeholder="XXXX" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label class="lbl">Bank Account No. *</label><input class="inp" id="r-bacc" required /></div>
+        <div class="field"><label class="lbl">IFSC Code *</label><input class="inp" id="r-ifsc" style="text-transform:uppercase;" required /></div>
+      </div>
+      <div class="field"><label class="lbl">Referral ID (Dealer / FO)</label><input class="inp" id="r-ref" value="DIRECT" /></div>
+      <button class="btn btn-accent" type="submit" id="r-btn">Complete Registration</button>
+    </form>
+  </div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  const ref = new URLSearchParams(location.search).get('ref');
+  if (ref) document.getElementById('r-ref').value = ref;
+  async function handleReg(e) {
+    e.preventDefault();
+    const p1 = document.getElementById('r-pass').value, p2 = document.getElementById('r-pass2').value;
+    if (p1 !== p2) { toast('Passwords do not match!'); return; }
+    const btn = document.getElementById('r-btn');
+    btn.textContent = 'Creating Account...';
+    const res = await apiCall({
+      action: 'register', staff_role: 'CUSTOMER',
+      full_name: document.getElementById('r-name').value.trim(),
+      mobile: document.getElementById('r-mob').value.trim(),
+      password: p1,
+      dob: document.getElementById('r-dob').value,
+      gender: document.getElementById('r-gender').value,
+      monthly_income: document.getElementById('r-inc').value,
+      address: document.getElementById('r-addr').value.trim(),
+      pan: document.getElementById('r-pan').value.trim(),
+      id_no: document.getElementById('r-idno').value.trim(),
+      bank_acc: document.getElementById('r-bacc').value.trim(),
+      ifsc: document.getElementById('r-ifsc').value.trim(),
+      referred_by: document.getElementById('r-ref').value.trim() || 'DIRECT'
+    });
+    btn.textContent = 'Complete Registration';
+    if (res && res.ok) { toast('Account Created! Please login.'); location.href = 'login.html'; }
+    else { toast(res.error || 'Registration failed'); }
+  }
+
+  </script>
+</body>
+</html>

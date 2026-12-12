@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>BDFL InstaCard | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card">
+    <div class="card-head"><span>BDFL InstaCard Controls</span><span class="badge b-blue">SECURITY</span></div>
+    <p class="sub" id="ic-meta">Loading card details...</p>
+    <div class="field">
+      <label class="lbl">Card Freeze / Active Preference</label>
+      <select class="sel" id="ic-lock-sel">
+        <option value="UNLOCKED">ACTIVE / UNLOCKED (Allow Usage)</option>
+        <option value="LOCKED">FROZEN / LOCKED (Temporarily Deactivate)</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="saveCardLock()">Save Card Preference</button>
+  </div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER'])) {
+    const u = BDFL.user;
+    const lim = calcIncomeCardLimit(u.monthly_income, u.card_limit);
+    document.getElementById('ic-meta').innerHTML = `Card Number: <strong>6080 2600 0000 ${String(u.uid).slice(-4)}</strong> | Limit: <strong>${fmtINR(lim)}</strong>`;
+    document.getElementById('ic-lock-sel').value = u.card_user_lock || 'UNLOCKED';
+  }
+  async function saveCardLock() {
+    const val = document.getElementById('ic-lock-sel').value;
+    const res = await apiCall({ action: 'updateUser', uid: BDFL.user.uid, updates: { card_user_lock: val } });
+    if (res && res.ok) {
+      BDFL.user.card_user_lock = val;
+      localStorage.setItem('bdfl_user', JSON.stringify(BDFL.user));
+      toast('Card preference saved!');
+      location.href = 'home.html';
+    }
+  }
+
+  </script>
+</body>
+</html>

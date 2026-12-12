@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#003B8E" />
+  <title>My Profile | Bharat Digital Finance Limited (BDFL)</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <main class="wrap" id="main-content">
+    
+  <div class="card" id="prof-root"></div>
+
+  </main>
+  <script src="assets/app.js"></script>
+  <script>
+    renderShell();
+    
+  if (enforceAccess(['CUSTOMER', 'DEALER', 'FIELD_OFFICER', 'COLLECTION_AGENT', 'ADMIN'])) {
+    const u = BDFL.user;
+    document.getElementById('prof-root').innerHTML = `
+      <div class="card-head"><span>My Profile</span><span class="badge b-green">${u.staff_role}</span></div>
+      <div class="row"><span class="row-k">Customer / Staff ID</span><span class="row-v">BDFL-${u.uid}</span></div>
+      <div class="row"><span class="row-k">Full Name</span><span class="row-v">${u.full_name}</span></div>
+      <div class="row"><span class="row-k">Mobile</span><span class="row-v">${u.mobile}</span></div>
+      <div class="row"><span class="row-k">PAN / GSTIN</span><span class="row-v">${u.pan}</span></div>
+      <div class="row"><span class="row-k">Bank A/C &amp; IFSC</span><span class="row-v">${u.bank_acc} (${u.ifsc})</span></div>
+      <div class="row"><span class="row-k">KYC Status</span><span class="row-v">${u.kyc_status}</span></div>
+      <a class="btn btn-outline" style="margin-top:12px;" href="terms.html">Terms &amp; Fair Practice Code</a>
+      <button class="btn btn-danger" style="margin-top:8px;" onclick="logout()">Logout</button>
+    `;
+  }
+
+  </script>
+</body>
+</html>
